@@ -103,26 +103,22 @@ resource "google_bigquery_table" "db_soste" {
 }
 
 # ==========================================
-# BIGQUERY DATASET ACCESS CONTROLS
+# BIGQUERY DATASET & TABLE ACCESS CONTROLS (READ-ONLY LEAST PRIVILEGE)
 # ==========================================
-# Grant the service account explicit dataset-level permissions
+# Grant ONLY the dedicated BigQuery MCP SSE service account read-only dataViewer access.
+# Even if prompt-injected, the MCP server lacks IAM authority to DROP, INSERT, UPDATE, or DELETE rows.
 
-resource "google_bigquery_dataset_iam_member" "adk_agent_editor" {
+resource "google_bigquery_dataset_iam_member" "mcp_sse_viewer" {
   dataset_id = google_bigquery_dataset.soste_app_dev.dataset_id
-  role       = "roles/bigquery.dataEditor"
-  member     = "serviceAccount:${google_service_account.adk_agent.email}"
+  role       = "roles/bigquery.dataViewer"
+  member     = "serviceAccount:${google_service_account.mcp_sse.email}"
   project    = var.gcp_project
 }
 
-# ==========================================
-# BIGQUERY TABLE ACCESS CONTROLS
-# ==========================================
-# Grant explicit table-level permissions
-
-resource "google_bigquery_table_iam_member" "adk_agent_editor" {
+resource "google_bigquery_table_iam_member" "mcp_sse_viewer" {
   dataset_id = google_bigquery_dataset.soste_app_dev.dataset_id
   table_id   = google_bigquery_table.db_soste.table_id
-  role       = "roles/bigquery.dataEditor"
-  member     = "serviceAccount:${google_service_account.adk_agent.email}"
+  role       = "roles/bigquery.dataViewer"
+  member     = "serviceAccount:${google_service_account.mcp_sse.email}"
   project    = var.gcp_project
 }

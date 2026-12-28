@@ -90,10 +90,10 @@ refresh:
 	@echo "Refreshing Terraform state for $(ENV) environment..."
 	cd $(TF_DIR) && terraform refresh -var-file=../environments/$(ENV).tfvars
 
-# Build and push Docker image to Artifact Registry
+# Build and push linux/amd64 Docker image from repo root to Artifact Registry
 docker-build:
-	@echo "Building Docker image for ADK Agent..."
-	docker build -t adk-agent:latest .
+	@echo "Building linux/amd64 Docker image for ADK Agent..."
+	docker build --platform linux/amd64 -t adk-agent:latest ..
 
 docker-push: docker-build
 	@echo "Tagging and pushing Docker image..."
