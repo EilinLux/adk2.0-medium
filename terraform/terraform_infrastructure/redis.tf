@@ -13,9 +13,11 @@ resource "google_redis_instance" "cache" {
   region         = var.gcp_region
   project        = var.gcp_project
 
-  redis_version = "REDIS_7_0"
-  display_name  = "ADK Tool Caching Memorystore (${var.environment})"
-  labels        = local.common_labels
+  redis_version      = "REDIS_7_0"
+  display_name       = "ADK Tool Caching Memorystore (${var.environment})"
+  authorized_network = var.enable_private_vpc_egress ? google_compute_network.sosta_vpc[0].id : null
+  auth_enabled       = true
+  labels             = local.common_labels
 
   # Maintenance window (Sunday early morning UTC)
   maintenance_policy {

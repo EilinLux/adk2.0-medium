@@ -13,17 +13,13 @@ def _get_firestore_client() -> firestore.Client:
     return firestore.Client(project=PROJECT_ID, database=FIRESTORE_APP_DB)
 
 
-@cached(ttl=600, prefix="firestore:user")
+@cached(ttl=600, prefix="firestore:user_exists")
 def _fetch_user_document(user_id: str) -> Dict[str, Any]:
-    """Retrieves user document from Firestore, caching results in Redis/In-Memory for 10 minutes."""
+    """Checks whether a user document exists in Firestore, caching ONLY the boolean existence flag (zero PII in RAM/Redis)."""
     db = _get_firestore_client()
     user_ref = db.collection("users").document(user_id)
     doc = user_ref.get()
-    if not doc.exists:
-        return {"exists": False}
-    data = doc.to_dict() or {}
-    data["exists"] = True
-    return data
+    return {"exists": bool(doc.exists)}
 
 
 async def is_registered_user(user_id: str, tool_context: ToolContext) -> Dict[str, Any]:

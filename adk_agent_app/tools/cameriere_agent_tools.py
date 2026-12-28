@@ -35,6 +35,20 @@ async def extract_user_profile(user_id: str, tool_context: ToolContext) -> Dict[
                 "message": "Invalid argument: 'user_id' must be a non-empty string.",
             }
 
+        # Confused-deputy guardrail: if the session is already bound to a verified_user_id,
+        # reject any prompt-injected attempt to load a different traveler's profile.
+        bound_uid = tool_context.state.get("verified_user_id") or tool_context.state.get(
+            "temp:verified_user_id"
+        )
+        if bound_uid and bound_uid != "guest" and bound_uid != user_id:
+            logger.warning(
+                f"Blocked cross-user extract_user_profile attempt: session bound to '{bound_uid}', requested '{user_id}'."
+            )
+            return {
+                "status": "error",
+                "message": f"Unauthorized profile request: active session is bound to '{bound_uid}'.",
+            }
+
         db = _get_firestore_client()
         doc_ref = db.collection("users").document(user_id)
         doc = doc_ref.get()

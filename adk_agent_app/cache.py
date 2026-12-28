@@ -32,6 +32,7 @@ logger = logging.getLogger(__name__)
 REDIS_HOST = os.getenv("REDIS_HOST")
 REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
 REDIS_PASSWORD = os.getenv("REDIS_PASSWORD") or None
+REDIS_SSL = os.getenv("REDIS_SSL", "false").lower() == "true"
 REDIS_DB = int(os.getenv("REDIS_DB", "0"))
 REDIS_SOCKET_TIMEOUT = float(os.getenv("REDIS_SOCKET_TIMEOUT", "1.5"))
 
@@ -111,6 +112,7 @@ def get_redis_client() -> Optional[aioredis.Redis]:
                 host=REDIS_HOST,
                 port=REDIS_PORT,
                 password=REDIS_PASSWORD,
+                ssl=REDIS_SSL,
                 db=REDIS_DB,
                 socket_timeout=REDIS_SOCKET_TIMEOUT,
                 decode_responses=True,

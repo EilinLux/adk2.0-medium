@@ -21,8 +21,13 @@ COPY adk_agent_app ./adk_agent_app
 COPY adk_agent_app_suggeritore ./adk_agent_app_suggeritore
 COPY docker-entrypoint.sh ./docker-entrypoint.sh
 
-# Install the local packages into the virtual environment
-RUN uv sync --frozen --no-dev && chmod +x ./docker-entrypoint.sh
+# Install the local packages into the virtual environment and run as an unprivileged user
+RUN uv sync --frozen --no-dev \
+    && chmod +x ./docker-entrypoint.sh \
+    && useradd --create-home --uid 10001 --shell /usr/sbin/nologin appuser \
+    && chown -R appuser:appuser /app
+
+USER appuser
 
 EXPOSE 8080
 

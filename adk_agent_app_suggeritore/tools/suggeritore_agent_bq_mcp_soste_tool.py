@@ -59,24 +59,43 @@ def _execute_cached_soste_query(
     radius_meters: int = 150000,
     limit: int = 5,
 ) -> list:
-    """Executes the BigQuery geospatial search and caches the result for 1 hour."""
+    """Executes the parameterized BigQuery geospatial search and caches the result for 1 hour."""
+    safe_radius = max(100, min(int(radius_meters), 500000))
+    safe_limit = max(1, min(int(limit), 20))
+
     where_clauses = [
-        f"ST_DWITHIN(coordinates, ST_GEOGPOINT({lon_float}, {lat_float}), {int(radius_meters)})"
+        "ST_DWITHIN(coordinates, ST_GEOGPOINT(@lon, @lat), @radius_meters)"
+    ]
+    query_params = [
+        bigquery.ScalarQueryParameter("lon", "FLOAT64", lon_float),
+        bigquery.ScalarQueryParameter("lat", "FLOAT64", lat_float),
+        bigquery.ScalarQueryParameter("radius_meters", "INT64", safe_radius),
+        bigquery.ScalarQueryParameter("limit", "INT64", safe_limit),
     ]
 
-    if fuel_type:
-        clean_fuel = str(fuel_type).strip().upper()
+    if fuel_type and isinstance(fuel_type, str) and fuel_type.strip():
+        clean_fuel = fuel_type.strip().upper()
         fuel_mapping = {
+            "GASOLINE": "GASOLINE",
+            "BENZINA": "GASOLINE",
+            "PETROL": "GASOLINE",
+            "DIESEL": "DIESEL",
+            "GASOLIO": "DIESEL",
+            "LPG": "LPG",
+            "GPL": "LPG",
+            "METHANE": "METHANE",
+            "METANO": "METHANE",
             "ELECTRIC": "ELECTRIC_FAST",
             "EV": "ELECTRIC_FAST",
-            "PETROL": "GASOLINE",
-            "BENZINA": "GASOLINE",
-            "GASOLIO": "DIESEL",
-            "METANO": "CNG",
-            "GPL": "LPG",
+            "ELECTRIC_FAST": "ELECTRIC_FAST",
+            "ELECTRIC_ULTRAFAST": "ELECTRIC_ULTRAFAST",
+            "ELECTRIC_STANDARD": "ELECTRIC_STANDARD",
         }
         mapped_fuel = fuel_mapping.get(clean_fuel, clean_fuel)
-        where_clauses.append(f"'{mapped_fuel}' IN UNNEST(fuel_types)")
+        where_clauses.append("@fuel_type IN UNNEST(fuel_types)")
+        query_params.append(
+            bigquery.ScalarQueryParameter("fuel_type", "STRING", mapped_fuel)
+        )
 
     where_str = " AND ".join(where_clauses)
     query = f"""
@@ -87,19 +106,20 @@ def _execute_cached_soste_query(
             phone,
             ST_Y(coordinates) AS latitude,
             ST_X(coordinates) AS longitude,
-            ROUND(ST_DISTANCE(coordinates, ST_GEOGPOINT({lon_float}, {lat_float}))) AS distance_meters
+            ROUND(ST_DISTANCE(coordinates, ST_GEOGPOINT(@lon, @lat))) AS distance_meters
         FROM 
             `{FULL_TABLE_PATH}`
         WHERE 
             {where_str}
         ORDER BY 
             distance_meters ASC
-        LIMIT {limit};
+        LIMIT @limit;
     """
-    logger.info("EXECUTING PRIMARY BIGQUERY SQL (CACHE MISS):")
+    logger.info("EXECUTING PRIMARY PARAMETERIZED BIGQUERY SQL (CACHE MISS):")
     logger.info(query)
 
-    query_job = bq_client.query(query)
+    job_config = bigquery.QueryJobConfig(query_parameters=query_params)
+    query_job = bq_client.query(query, job_config=job_config)
     results = [dict(row) for row in query_job.result()]
 
     if not results and fuel_type:
@@ -114,16 +134,19 @@ def _execute_cached_soste_query(
                 phone,
                 ST_Y(coordinates) AS latitude,
                 ST_X(coordinates) AS longitude,
-                ROUND(ST_DISTANCE(coordinates, ST_GEOGPOINT({lon_float}, {lat_float}))) AS distance_meters
+                ROUND(ST_DISTANCE(coordinates, ST_GEOGPOINT(@lon, @lat))) AS distance_meters
             FROM 
                 `{FULL_TABLE_PATH}`
             WHERE 
-                ST_DWITHIN(coordinates, ST_GEOGPOINT({lon_float}, {lat_float}), {int(radius_meters)})
+                ST_DWITHIN(coordinates, ST_GEOGPOINT(@lon, @lat), @radius_meters)
             ORDER BY 
                 distance_meters ASC
-            LIMIT {limit};
+            LIMIT @limit;
         """
-        fallback_job = bq_client.query(fallback_query)
+        fallback_config = bigquery.QueryJobConfig(
+            query_parameters=[p for p in query_params if p.name != "fuel_type"]
+        )
+        fallback_job = bq_client.query(fallback_query, job_config=fallback_config)
         results = [dict(row) for row in fallback_job.result()]
 
     return results

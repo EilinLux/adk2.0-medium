@@ -20,6 +20,8 @@ from typing import Any, Dict
 from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
+os.environ.setdefault("SKIP_PREFLIGHT_CHECKS", "true")
+
 from adk_agent_app.cache import (
     InMemoryCache,
     _build_cache_key,

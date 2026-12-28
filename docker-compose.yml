@@ -47,7 +47,5 @@ services:
       - GOOGLE_CLOUD_LOCATION=${GOOGLE_CLOUD_LOCATION:-europe-west1}
       - FIRESTORE_APP_DB=${FIRESTORE_APP_DB:-adk-agent-dev-application-db-fs}
       - FIRESTORE_SESSION_DB=${FIRESTORE_SESSION_DB:-adk-agent-dev-session-memory-fs}
-      - FIRESTORE_FOOD_KB_DB=${FIRESTORE_FOOD_KB_DB:-adk-agent-dev-food-kb-fs}
-      - GCS_BUCKET=${GCS_BUCKET:-adk-agent-dev-product-specs}
     ports:
       - "8000:8000"

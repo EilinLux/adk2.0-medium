@@ -6,6 +6,7 @@ from google.adk.agents import Agent
 from mcp import ClientSession
 from mcp.client.sse import sse_client
 
+from ..config import logger
 from ..schemas.suggeritore_schemas import SosteSearchInput
 from ..tools.suggeritore_agent_bq_soste_tools import soste_search_tool
 
@@ -27,7 +28,10 @@ def _get_mcp_auth_headers(mcp_url: str) -> dict[str, str]:
         audience = f"{parsed.scheme}://{parsed.netloc}"
         token = id_token.fetch_id_token(GoogleAuthRequest(), audience)
         return {"Authorization": f"Bearer {token}"}
-    except Exception:
+    except Exception as exc:
+        logger.warning(
+            f"Could not mint OIDC ID token for MCP SSE endpoint '{mcp_url}': {exc}"
+        )
         return {}
 
 

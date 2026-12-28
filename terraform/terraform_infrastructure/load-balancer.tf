@@ -86,34 +86,34 @@ resource "google_compute_global_forwarding_rule" "http_forwarding_rule" {
 }
 
 # ------------------------------------------------------------------------------
-# OPTIONAL MANAGED SSL / HTTPS TERMINATION
+# OPTIONAL MANAGED SSL / HTTPS TERMINATION (PORT 443)
 # ------------------------------------------------------------------------------
-# For custom domain production deployment with Google-managed SSL certificates:
-#
-# resource "google_compute_managed_ssl_certificate" "lb_ssl" {
-#   count   = length(var.lb_ssl_domains) > 0 ? 1 : 0
-#   name    = "${local.resource_prefix}-managed-cert"
-#   project = var.gcp_project
-#
-#   managed {
-#     domains = var.lb_ssl_domains
-#   }
-# }
-#
-# resource "google_compute_target_https_proxy" "https_proxy" {
-#   count            = length(var.lb_ssl_domains) > 0 ? 1 : 0
-#   name             = "${local.resource_prefix}-lb-https-proxy"
-#   project          = var.gcp_project
-#   url_map          = google_compute_url_map.lb_url_map.id
-#   ssl_certificates = [google_compute_managed_ssl_certificate.lb_ssl[0].id]
-# }
-#
-# resource "google_compute_global_forwarding_rule" "https_forwarding_rule" {
-#   count                 = length(var.lb_ssl_domains) > 0 ? 1 : 0
-#   name                  = "${local.resource_prefix}-lb-https-forwarding-rule"
-#   project               = var.gcp_project
-#   target                = google_compute_target_https_proxy.https_proxy[0].id
-#   port_range            = "443"
-#   ip_address            = google_compute_global_address.lb_ip.address
-#   load_balancing_scheme = "EXTERNAL_MANAGED"
-# }
+# Automatically activated whenever `var.lb_ssl_domains` contains one or more domain names.
+
+resource "google_compute_managed_ssl_certificate" "lb_ssl" {
+  count   = length(var.lb_ssl_domains) > 0 ? 1 : 0
+  name    = "${local.resource_prefix}-managed-cert"
+  project = var.gcp_project
+
+  managed {
+    domains = var.lb_ssl_domains
+  }
+}
+
+resource "google_compute_target_https_proxy" "https_proxy" {
+  count            = length(var.lb_ssl_domains) > 0 ? 1 : 0
+  name             = "${local.resource_prefix}-lb-https-proxy"
+  project          = var.gcp_project
+  url_map          = google_compute_url_map.lb_url_map.id
+  ssl_certificates = [google_compute_managed_ssl_certificate.lb_ssl[0].id]
+}
+
+resource "google_compute_global_forwarding_rule" "https_forwarding_rule" {
+  count                 = length(var.lb_ssl_domains) > 0 ? 1 : 0
+  name                  = "${local.resource_prefix}-lb-https-forwarding-rule"
+  project               = var.gcp_project
+  target                = google_compute_target_https_proxy.https_proxy[0].id
+  port_range            = "443"
+  ip_address            = google_compute_global_address.lb_ip.address
+  load_balancing_scheme = "EXTERNAL_MANAGED"
+}

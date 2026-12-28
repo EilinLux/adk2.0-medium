@@ -13,10 +13,13 @@ Verifies:
 """
 
 import asyncio
+import os
 import time
 from typing import Any, Dict, List
 from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
+
+os.environ.setdefault("SKIP_PREFLIGHT_CHECKS", "true")
 
 from google.adk.events.event import Event as ADKEvent
 from google.adk.sessions.base_session_service import GetSessionConfig

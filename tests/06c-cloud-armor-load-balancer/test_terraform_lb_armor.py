@@ -170,5 +170,19 @@ def test_variables_and_outputs_declaration():
     assert 'output "cloud_armor_policy_id"' in out_content
 
 
+def test_private_vpc_egress_and_managed_ssl_configuration():
+    """Verify optional Private VPC Direct Egress, Cloud NAT, and Managed HTTPS termination resources."""
+    network_tf = (TF_INFRA_DIR / "network.tf").read_text(encoding="utf-8")
+    cloud_run_tf = (TF_INFRA_DIR / "cloud-run.tf").read_text(encoding="utf-8")
+    lb_tf = LOAD_BALANCER_TF.read_text(encoding="utf-8")
+
+    assert 'resource "google_compute_network" "sosta_vpc"' in network_tf
+    assert "private_ip_google_access = true" in network_tf
+    assert 'resource "google_compute_router_nat" "sosta_nat"' in network_tf
+    assert "INGRESS_TRAFFIC_INTERNAL_ONLY" in cloud_run_tf
+    assert 'egress = "ALL_TRAFFIC"' in cloud_run_tf
+    assert 'resource "google_compute_managed_ssl_certificate" "lb_ssl"' in lb_tf
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
