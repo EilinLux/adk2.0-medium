@@ -69,6 +69,8 @@ locals {
     name   = "${local.resource_prefix}-${var.gcp_project}-product-specs"
     region = var.bucket_region
   }
-  # Service Account naming
-  service_account_id = "${local.resource_prefix}-sa"
+  # Dedicated per-service Service Account IDs (Principle of Least Privilege)
+  service_account_id     = "${local.resource_prefix}-sa"     # Service 1: SostaApp Runner
+  a2a_service_account_id = "${local.resource_prefix}-a2a-sa" # Service 2: Suggeritore A2A
+  mcp_service_account_id = "${local.resource_prefix}-mcp-sa" # Service 3: BigQuery MCP SSE
 }
