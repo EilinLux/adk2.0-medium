@@ -15,12 +15,16 @@ locals {
   # Allow external HTTPS invocation for the distributed stack while enforcing IAM/OIDC auth
   effective_v2_ingress = lookup(local.cloud_run_v2_ingress_map, var.cloud_run_ingress, "INGRESS_TRAFFIC_ALL")
 
-  # Service accounts granted roles/run.invoker on all 3 services
-  invoker_members = distinct(compact([
-    "serviceAccount:${google_service_account.adk_agent.email}",
-    "serviceAccount:terraform-admin@${var.gcp_project}.iam.gserviceaccount.com",
+  # Optional CI/CD or admin identities allowed to run deployment smoke tests
+  admin_invoker_members = distinct(compact([
     var.impersonate_service_account != "" ? "serviceAccount:${var.impersonate_service_account}" : "",
   ]))
+
+  # ONE-WAY (DIRECTIONAL) SERVICE-TO-SERVICE INVOKER LISTS:
+  # Runner -> Suggeritore A2A -> MCP SSE (never upstream or lateral!)
+  runner_invoker_members      = local.admin_invoker_members
+  suggeritore_invoker_members = distinct(concat(["serviceAccount:${google_service_account.adk_agent.email}"], local.admin_invoker_members))
+  mcp_invoker_members         = distinct(concat(["serviceAccount:${google_service_account.suggeritore_a2a.email}"], local.admin_invoker_members))
 }
 
 # ------------------------------------------------------------------------------
@@ -33,7 +37,7 @@ resource "google_cloud_run_v2_service" "mcp_sse" {
   ingress  = local.effective_v2_ingress
 
   template {
-    service_account = google_service_account.adk_agent.email
+    service_account = google_service_account.mcp_sse.email
     timeout         = "${local.cloud_run_config.timeout}s"
 
     scaling {
@@ -113,7 +117,7 @@ resource "google_cloud_run_v2_service" "mcp_sse" {
 
   depends_on = [
     google_project_service.required_apis,
-    google_service_account.adk_agent,
+    google_service_account.mcp_sse,
     google_bigquery_table.db_soste,
   ]
 }
@@ -128,7 +132,7 @@ resource "google_cloud_run_v2_service" "suggeritore_a2a" {
   ingress  = local.effective_v2_ingress
 
   template {
-    service_account = google_service_account.adk_agent.email
+    service_account = google_service_account.suggeritore_a2a.email
     timeout         = "${local.cloud_run_config.timeout}s"
 
     scaling {
@@ -219,6 +223,7 @@ resource "google_cloud_run_v2_service" "suggeritore_a2a" {
   labels = local.common_labels
 
   depends_on = [
+    google_service_account.suggeritore_a2a,
     google_cloud_run_v2_service.mcp_sse,
     google_firestore_database.food_knowledge_base,
     google_storage_bucket.product_specs_bucket,
@@ -282,22 +287,6 @@ resource "google_cloud_run_v2_service" "adk_agent" {
         name  = "FIRESTORE_SESSION_DB"
         value = google_firestore_database.adk_session_memory.name
       }
-      env {
-        name  = "FIRESTORE_FOOD_KB_DB"
-        value = google_firestore_database.food_knowledge_base.name
-      }
-      env {
-        name  = "BIGQUERY_DATASET"
-        value = local.bigquery_config.dataset_id
-      }
-      env {
-        name  = "BIGQUERY_TABLE"
-        value = local.bigquery_config.table_id
-      }
-      env {
-        name  = "GCS_BUCKET"
-        value = google_storage_bucket.product_specs_bucket.name
-      }
 
       dynamic "env" {
         for_each = var.cloud_run_environment_variables
@@ -338,19 +327,23 @@ resource "google_cloud_run_v2_service" "adk_agent" {
   labels = local.common_labels
 
   depends_on = [
+    google_service_account.adk_agent,
     google_cloud_run_v2_service.suggeritore_a2a,
     google_firestore_database.application_db,
     google_firestore_database.adk_session_memory,
-    google_firestore_database.food_knowledge_base,
   ]
 }
 
 # ==========================================
-# CLOUD RUN IAM INVOKER POLICIES
+# CLOUD RUN ONE-WAY IAM INVOKER POLICIES
 # ==========================================
-# 1. Authenticated Service-to-Service & Admin Invokers (OIDC Identity Tokens)
+# Enforces directional least-privilege invocation across the 3-service mesh:
+#   - Runner SA (`adk_agent`)       -> roles/run.invoker ONLY on `suggeritore_a2a`
+#   - Suggeritore SA (`a2a-sa`)     -> roles/run.invoker ONLY on `mcp_sse`
+#   - MCP SSE SA (`mcp-sa`)         -> ZERO roles/run.invoker permissions anywhere
+
 resource "google_cloud_run_v2_service_iam_member" "mcp_sse_invokers" {
-  for_each = toset(local.invoker_members)
+  for_each = toset(local.mcp_invoker_members)
 
   project  = var.gcp_project
   location = var.gcp_region
@@ -360,7 +353,7 @@ resource "google_cloud_run_v2_service_iam_member" "mcp_sse_invokers" {
 }
 
 resource "google_cloud_run_v2_service_iam_member" "suggeritore_a2a_invokers" {
-  for_each = toset(local.invoker_members)
+  for_each = toset(local.suggeritore_invoker_members)
 
   project  = var.gcp_project
   location = var.gcp_region
@@ -370,7 +363,7 @@ resource "google_cloud_run_v2_service_iam_member" "suggeritore_a2a_invokers" {
 }
 
 resource "google_cloud_run_v2_service_iam_member" "adk_agent_invokers" {
-  for_each = toset(local.invoker_members)
+  for_each = toset(local.runner_invoker_members)
 
   project  = var.gcp_project
   location = var.gcp_region

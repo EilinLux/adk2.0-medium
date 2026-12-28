@@ -35,8 +35,18 @@ output "cloud_run_mcp_sse_url" {
 # ==========================================
 
 output "service_account_email" {
-  description = "Email of the service account used by Cloud Run"
+  description = "Email of the dedicated SostaApp Runner service account"
   value       = google_service_account.adk_agent.email
+}
+
+output "suggeritore_service_account_email" {
+  description = "Email of the dedicated Suggeritore A2A service account"
+  value       = google_service_account.suggeritore_a2a.email
+}
+
+output "mcp_service_account_email" {
+  description = "Email of the dedicated BigQuery MCP SSE service account"
+  value       = google_service_account.mcp_sse.email
 }
 
 output "service_account_id" {
@@ -133,12 +143,14 @@ output "environment" {
 output "deployment_summary" {
   description = "Summary of the deployed 3-service Cloud Run infrastructure"
   value = {
-    runner_service_name = google_cloud_run_v2_service.adk_agent.name
-    runner_service_url  = google_cloud_run_v2_service.adk_agent.uri
-    suggeritore_a2a_url = google_cloud_run_v2_service.suggeritore_a2a.uri
-    mcp_sse_url         = google_cloud_run_v2_service.mcp_sse.uri
-    service_account     = google_service_account.adk_agent.email
-    bigquery_table      = "${google_bigquery_table.db_soste.project}.${google_bigquery_table.db_soste.dataset_id}.${google_bigquery_table.db_soste.table_id}"
+    runner_service_name         = google_cloud_run_v2_service.adk_agent.name
+    runner_service_url          = google_cloud_run_v2_service.adk_agent.uri
+    suggeritore_a2a_url         = google_cloud_run_v2_service.suggeritore_a2a.uri
+    mcp_sse_url                 = google_cloud_run_v2_service.mcp_sse.uri
+    service_account             = google_service_account.adk_agent.email
+    suggeritore_service_account = google_service_account.suggeritore_a2a.email
+    mcp_service_account         = google_service_account.mcp_sse.email
+    bigquery_table              = "${google_bigquery_table.db_soste.project}.${google_bigquery_table.db_soste.dataset_id}.${google_bigquery_table.db_soste.table_id}"
     firestore_dbs = [
       google_firestore_database.application_db.name,
       google_firestore_database.adk_session_memory.name,

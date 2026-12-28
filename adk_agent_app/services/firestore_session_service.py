@@ -199,10 +199,11 @@ class FirestoreSessionService(BaseSessionService):
         stored_app_name = data.get("app_name") or data.get("appName")
         stored_user_id = data.get("user_id") or data.get("userId")
         verified_user_id = (data.get("state") or {}).get("verified_user_id")
+        # Allow access only if caller matches stored_user_id, matches promoted verified_user_id,
+        # or is claiming an unverified 'guest' session (never let 'guest' read an already-claimed user session).
         user_matches = (
             stored_user_id == user_id
-            or stored_user_id == "guest"
-            or user_id == "guest"
+            or (stored_user_id == "guest" and (not verified_user_id or verified_user_id == user_id))
             or (verified_user_id and verified_user_id == user_id)
         )
         if stored_app_name != app_name or not user_matches:
@@ -289,10 +290,11 @@ class FirestoreSessionService(BaseSessionService):
         stored_app_name = data.get("app_name") or data.get("appName")
         stored_user_id = data.get("user_id") or data.get("userId")
         verified_user_id = (data.get("state") or {}).get("verified_user_id")
+        # Allow access only if caller matches stored_user_id, matches promoted verified_user_id,
+        # or is claiming an unverified 'guest' session (never let 'guest' read an already-claimed user session).
         user_matches = (
             stored_user_id == user_id
-            or stored_user_id == "guest"
-            or user_id == "guest"
+            or (stored_user_id == "guest" and (not verified_user_id or verified_user_id == user_id))
             or (verified_user_id and verified_user_id == user_id)
         )
         if stored_app_name != app_name or not user_matches:
