@@ -219,6 +219,10 @@ resource "google_cloud_run_v2_service" "suggeritore_a2a" {
         name  = "ROUTES_API_SECRET_ID"
         value = google_secret_manager_secret.routes_api_key.secret_id
       }
+      env {
+        name  = "AGENT_GATEWAY_BASE_URL"
+        value = var.agent_gateway_base_url
+      }
 
       ports {
         container_port = 8080
@@ -329,6 +333,14 @@ resource "google_cloud_run_v2_service" "adk_agent" {
       env {
         name  = "CORS_ALLOWED_ORIGINS"
         value = join(",", var.cors_allowed_origins)
+      }
+      env {
+        name  = "AGENT_GATEWAY_BASE_URL"
+        value = var.agent_gateway_base_url
+      }
+      env {
+        name  = "REQUIRE_END_USER_AUTH"
+        value = tostring(var.enforce_end_user_jwt_auth)
       }
 
       dynamic "env" {

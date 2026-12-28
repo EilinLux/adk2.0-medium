@@ -7,7 +7,13 @@ from google.adk.agents.remote_a2a_agent import (
     RemoteA2aAgent,
 )
 from google.adk.tools import preload_memory
+from google.adk.workflow._retry_config import RetryConfig
 
+from ..a2a_resilience import (
+    A2ACircuitBreaker,
+    ResilientA2ATransport,
+    validate_suggeritore_a2a_contract,
+)
 from ..config import logger
 from ..tools.cameriere_agent_tools import (
     extract_user_profile_tool,
@@ -16,7 +22,13 @@ from ..tools.cameriere_agent_tools import (
 
 import httpx
 
-SUGGERITORE_A2A_URL = os.getenv("SUGGERITORE_A2A_URL", "http://localhost:8001").rstrip("/")
+# Supports centralized Agent Gateway / Apigee routing when AGENT_GATEWAY_BASE_URL is configured
+_GATEWAY_URL = os.getenv("AGENT_GATEWAY_BASE_URL", "").strip().rstrip("/")
+SUGGERITORE_A2A_URL = (
+    f"{_GATEWAY_URL}/a2a/suggeritore"
+    if _GATEWAY_URL
+    else os.getenv("SUGGERITORE_A2A_URL", "http://localhost:8001").rstrip("/")
+)
 
 
 class CloudRunOIDCAuth(httpx.Auth):
@@ -42,17 +54,33 @@ class CloudRunOIDCAuth(httpx.Auth):
         yield request
 
 
-# Create a RemoteA2aAgent that connects to our Suggeritore A2A Microservice
-# This acts as a client-side proxy - Cameriere can transfer to it like a local sub-agent
+# Shared circuit breaker and resilient exponential-backoff HTTP transport for A2A calls
+suggeritore_circuit_breaker = A2ACircuitBreaker(
+    failure_threshold=int(os.getenv("A2A_CIRCUIT_FAILURE_THRESHOLD", "3")),
+    recovery_timeout_sec=float(os.getenv("A2A_CIRCUIT_RECOVERY_SECONDS", "30.0")),
+)
+suggeritore_resilient_transport = ResilientA2ATransport(
+    circuit_breaker=suggeritore_circuit_breaker,
+    max_attempts=int(os.getenv("A2A_HTTP_MAX_ATTEMPTS", "3")),
+)
+
+# Create a RemoteA2aAgent wrapped with HTTP transport retries, ADK RetryConfig, and post-A2A contract validation
 suggeritore_agent = RemoteA2aAgent(
     name="Suggeritore",
     description="Orchestrates multi-agent trip optimization to find ideal stops based on charging/fuel and dining needs.",
-    # Point to the agent card URL - this is where the A2A protocol metadata lives
     agent_card=f"{SUGGERITORE_A2A_URL}{AGENT_CARD_WELL_KNOWN_PATH}",
     httpx_client=httpx.AsyncClient(
-        timeout=600.0,
+        timeout=float(os.getenv("A2A_HTTP_TIMEOUT_SECONDS", "120.0")),
         auth=CloudRunOIDCAuth(SUGGERITORE_A2A_URL),
+        transport=suggeritore_resilient_transport,
     ),
+    retry_config=RetryConfig(
+        max_attempts=3,
+        initial_delay=0.5,
+        max_delay=4.0,
+        backoff_factor=2.0,
+    ),
+    after_agent_callback=validate_suggeritore_a2a_contract,
 )
 
 

@@ -13,6 +13,7 @@ from .agent import root_agent
 from .config import FIRESTORE_SESSION_DB, PROJECT_ID, logger
 from .guardrails import SostaSecurityGuardrailsPlugin
 from .services import FirestoreSessionService, create_memory_service
+from .token_quota import LLMTokenQuotaPlugin
 
 APP_NAME = os.getenv("APP_NAME", "sosta_app")
 DEFAULT_RUN_CONFIG = RunConfig(max_llm_calls=15)
@@ -23,6 +24,7 @@ def create_sosta_runner(
     memory_service: Optional[BaseMemoryService] = None,
     use_vertex_memory_bank: bool = False,
     enable_guardrails: bool = True,
+    enable_token_quotas: bool = True,
 ) -> Runner:
     """Builds the production ADK `Runner` for SostaApp.
 
@@ -42,7 +44,11 @@ def create_sosta_runner(
         use_vertex_memory_bank=use_vertex_memory_bank
     )
 
-    plugins = [SostaSecurityGuardrailsPlugin()] if enable_guardrails else []
+    plugins = []
+    if enable_guardrails:
+        plugins.append(SostaSecurityGuardrailsPlugin())
+    if enable_token_quotas:
+        plugins.append(LLMTokenQuotaPlugin())
 
     return Runner(
         app_name=APP_NAME,

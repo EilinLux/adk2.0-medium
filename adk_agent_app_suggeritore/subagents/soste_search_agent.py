@@ -13,7 +13,12 @@ from ..tools.suggeritore_agent_bq_soste_tools import soste_search_tool
 from urllib.parse import urlparse
 
 MCP_PORT = os.getenv("MCP_PORT", "8002")
-MCP_SSE_URL = os.getenv("MCP_SSE_URL", f"http://127.0.0.1:{MCP_PORT}/sse")
+_GATEWAY_URL = os.getenv("AGENT_GATEWAY_BASE_URL", "").strip().rstrip("/")
+MCP_SSE_URL = (
+    f"{_GATEWAY_URL}/mcp/soste/sse"
+    if _GATEWAY_URL
+    else os.getenv("MCP_SSE_URL", f"http://127.0.0.1:{MCP_PORT}/sse")
+)
 
 
 def _get_mcp_auth_headers(mcp_url: str) -> dict[str, str]:

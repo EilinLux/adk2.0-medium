@@ -256,3 +256,17 @@ output "routes_api_secret_id" {
   description = "Secret Manager secret ID holding the external routing API key (accessible only by suggeritore_a2a)"
   value       = google_secret_manager_secret.routes_api_key.secret_id
 }
+
+# ==========================================
+# AI GATEWAY & VPC SERVICE CONTROLS OUTPUTS (07c)
+# ==========================================
+
+output "agent_gateway_base_url" {
+  description = "Configured centralized Agent Gateway / Apigee base URL (empty when using direct Cloud Run OIDC mesh)"
+  value       = var.agent_gateway_base_url
+}
+
+output "vpc_sc_perimeter_name" {
+  description = "Access Context Manager VPC Service Controls perimeter resource name (empty if disabled)"
+  value       = length(google_access_context_manager_service_perimeter.sosta_perimeter) > 0 ? google_access_context_manager_service_perimeter.sosta_perimeter[0].name : ""
+}

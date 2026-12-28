@@ -334,3 +334,31 @@ variable "redis_memory_size_gb" {
     error_message = "Redis memory size must be at least 1 GiB."
   }
 }
+
+# ==========================================
+# CENTRALIZED AI GATEWAY, END-USER JWT & VPC-SC VARIABLES (07c)
+# ==========================================
+
+variable "agent_gateway_base_url" {
+  description = "Optional centralized Google Cloud Agent Gateway / Apigee base URL routing A2A and MCP traffic"
+  type        = string
+  default     = ""
+}
+
+variable "enforce_end_user_jwt_auth" {
+  description = "Require cryptographic end-user Bearer JWT / Cloud IAP authentication on FastAPI Runner endpoints"
+  type        = bool
+  default     = false
+}
+
+variable "enable_vpc_service_controls" {
+  description = "Wrap the GCP project in an Access Context Manager VPC Service Controls perimeter (requires Organization Access Policy ID)"
+  type        = bool
+  default     = false
+}
+
+variable "access_context_manager_policy_id" {
+  description = "Numeric GCP Organization Access Context Manager Policy ID used when enable_vpc_service_controls = true"
+  type        = string
+  default     = ""
+}

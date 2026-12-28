@@ -6,7 +6,7 @@ import uuid
 from pathlib import Path
 from typing import Any, AsyncIterator, Dict, List, Optional
 
-from fastapi import Body, FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from google.adk.events.event import Event, EventActions
@@ -15,6 +15,7 @@ from google.adk.version import __version__ as adk_version
 from google.genai import types
 from pydantic import BaseModel, ConfigDict, Field
 
+from .auth import verify_end_user_request
 from .config import FIRESTORE_SESSION_DB, PROJECT_ID
 from .runner import APP_NAME, DEFAULT_RUN_CONFIG, create_sosta_runner
 
@@ -278,14 +279,16 @@ async def guide_ui() -> HTMLResponse:
 @app.get("/health")
 async def health_check() -> Dict[str, str]:
     """Liveness and Firestore persistence configuration check."""
-    return {
+    payload: Dict[str, str] = {
         "status": "ok",
         "app_name": APP_NAME,
-        "project_id": PROJECT_ID,
-        "session_db": FIRESTORE_SESSION_DB,
         "session_service": type(sosta_runner.session_service).__name__,
         "memory_service": type(sosta_runner.memory_service).__name__,
     }
+    if os.getenv("HIDE_HEALTH_INFRA_METADATA", "false").lower() != "true":
+        payload["project_id"] = PROJECT_ID
+        payload["session_db"] = FIRESTORE_SESSION_DB
+    return payload
 
 
 @app.get("/health/live")
@@ -325,8 +328,11 @@ async def list_apps() -> List[str]:
     "/apps/{app_name}/users/{user_id}/sessions",
     response_model_exclude_none=True,
 )
-async def list_sessions(app_name: str, user_id: str) -> List[Session]:
+async def list_sessions(
+    app_name: str, user_id: str, request: Request
+) -> List[Session]:
     """Lists all sessions for a user in FirestoreSessionService (ADK Web convention)."""
+    verify_end_user_request(request, target_user_id=user_id)
     resolved_app = _resolve_app_name(app_name)
     resp = await sosta_runner.session_service.list_sessions(
         app_name=resolved_app,
@@ -342,9 +348,11 @@ async def list_sessions(app_name: str, user_id: str) -> List[Session]:
 async def create_session(
     app_name: str,
     user_id: str,
+    request: Request,
     req: Optional[CreateSessionRequest] = Body(default=None),
 ) -> Session:
     """Creates a new session in FirestoreSessionService (ADK Web convention)."""
+    verify_end_user_request(request, target_user_id=user_id)
     resolved_app = _resolve_app_name(app_name)
     session = await sosta_runner.session_service.create_session(
         app_name=resolved_app,
@@ -366,9 +374,11 @@ async def create_session_with_id(
     app_name: str,
     user_id: str,
     session_id: str,
+    request: Request,
     state: Optional[Dict[str, Any]] = Body(default=None),
 ) -> Session:
     """Creates or returns a session with an explicit session_id (ADK Web convention)."""
+    verify_end_user_request(request, target_user_id=user_id)
     resolved_app = _resolve_app_name(app_name)
     return await sosta_runner.session_service.create_session(
         app_name=resolved_app,
@@ -386,8 +396,10 @@ async def get_session(
     app_name: str,
     user_id: str,
     session_id: str,
+    request: Request,
 ) -> Session:
     """Retrieves the persisted Firestore Session including state and events (ADK Web convention)."""
+    verify_end_user_request(request, target_user_id=user_id)
     resolved_app = _resolve_app_name(app_name)
     session = await sosta_runner.session_service.get_session(
         app_name=resolved_app,
@@ -411,8 +423,10 @@ async def update_session(
     user_id: str,
     session_id: str,
     req: UpdateSessionRequest,
+    request: Request,
 ) -> Session:
     """Updates session state via state_delta without running the agent (ADK Web convention)."""
+    verify_end_user_request(request, target_user_id=user_id)
     resolved_app = _resolve_app_name(app_name)
     session = await sosta_runner.session_service.get_session(
         app_name=resolved_app,
@@ -446,8 +460,10 @@ async def delete_session(
     app_name: str,
     user_id: str,
     session_id: str,
+    request: Request,
 ) -> Dict[str, str]:
     """Deletes a persisted session and its events subcollection from Firestore (ADK Web convention)."""
+    verify_end_user_request(request, target_user_id=user_id)
     resolved_app = _resolve_app_name(app_name)
     await sosta_runner.session_service.delete_session(
         app_name=resolved_app,
@@ -472,8 +488,10 @@ async def patch_memory(
     app_name: str,
     user_id: str,
     req: UpdateMemoryRequest,
+    request: Request,
 ) -> Dict[str, str]:
     """Commits all events from a given session to FirestoreMemoryService (ADK Web convention)."""
+    verify_end_user_request(request, target_user_id=user_id)
     resolved_app = _resolve_app_name(app_name)
     session = await sosta_runner.session_service.get_session(
         app_name=resolved_app,
@@ -500,8 +518,9 @@ async def patch_memory(
 
 
 @app.post("/run", response_model_exclude_none=True)
-async def run_agent(req: RunAgentRequest) -> List[Event]:
+async def run_agent(req: RunAgentRequest, request: Request) -> List[Event]:
     """Executes one conversational turn and returns the list of ADK Events (ADK Web convention)."""
+    verify_end_user_request(request, target_user_id=req.user_id)
     resolved_app = _resolve_app_name(req.app_name)
     content = _extract_content(req)
     session = await _ensure_session(
@@ -531,8 +550,9 @@ async def run_agent(req: RunAgentRequest) -> List[Event]:
 
 
 @app.post("/run_sse")
-async def run_agent_sse(req: RunAgentRequest) -> StreamingResponse:
+async def run_agent_sse(req: RunAgentRequest, request: Request) -> StreamingResponse:
     """Executes one conversational turn and streams ADK Events over SSE (ADK Web convention)."""
+    verify_end_user_request(request, target_user_id=req.user_id)
     resolved_app = _resolve_app_name(req.app_name)
     content = _extract_content(req)
     session = await _ensure_session(
