@@ -19,8 +19,10 @@ Terraform automates the deployment of the following resources:
   * Composite indexes for queries
 * **Cloud Storage**:
   * `gs://adk-agent-dev-${PROJECT_ID}-product-specs`: Stores official Autogrill product specification PDFs for RAG grounding
-* **IAM & Service Accounts**:
-  * `adk-agent-dev-sa`: Application identity for Cloud Run / agent execution
+* **IAM & Dedicated Service Accounts (Least Privilege)**:
+  * `adk-agent-dev-sa`: Runner identity (scoped via IAM Conditions to `application-db-fs` and `session-memory-fs`, plus one-way `roles/run.invoker` on `suggeritore-a2a`)
+  * `adk-agent-dev-a2a-sa`: Suggeritore A2A identity (read-only `roles/datastore.viewer` on `food-kb-fs`, `roles/storage.objectViewer` on product PDFs, and one-way `roles/run.invoker` on `mcp-sse`)
+  * `adk-agent-dev-mcp-sa`: BigQuery MCP SSE identity (read-only `roles/bigquery.dataViewer` on `db_soste` + `roles/bigquery.jobUser`, zero invoker or Firestore roles)
 * **GCP Services (APIs)**:
   * Artifact Registry, Cloud Run, Cloud Build, BigQuery, Firestore, Vertex AI, Logging, Monitoring, Cloud Trace
 
@@ -194,4 +196,4 @@ The root [`Makefile`](file:///Users/zelda.luconi/Medium/adk2.0-blackboard/adk2.0
 2. **Globally Unique Storage Buckets**:
    In [`terraform_infrastructure/locals.tf`](file:///Users/zelda.luconi/Medium/adk2.0-blackboard/adk2.0-medium/terraform/terraform_infrastructure/locals.tf), GCS bucket names incorporate `${var.gcp_project}` (`adk-agent-dev-${var.gcp_project}-product-specs`) to prevent global namespace collisions (409 Conflict).
 3. **Sandboxed & Workshop Environments**:
-   In restricted lab environments (e.g. `@gcplab.me`), user accounts lack `resourcemanager.projects.setIamPolicy` permissions. Dedicated service account impersonation is disabled (`impersonate_service_account = ""`) and project-level IAM bindings in `iam.tf` are commented out, allowing the deployment to run smoothly using your authenticated user identity.
+   In restricted lab environments (e.g. `@gcplab.me`), user accounts lack `resourcemanager.projects.setIamPolicy` permissions. Dedicated service account impersonation is disabled (`impersonate_service_account = ""`), and you can disable project-level IAM bindings cleanly without commenting out HCL code by passing `-var="enable_project_iam_bindings=false"` during `terraform apply`.
