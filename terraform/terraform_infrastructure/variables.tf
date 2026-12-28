@@ -92,6 +92,12 @@ variable "firestore_delete_protection" {
   default     = true
 }
 
+variable "firestore_enable_pitr" {
+  description = "Enable 7-day Point-in-Time Recovery (PITR) on Firestore databases for compliance and audit recovery"
+  type        = bool
+  default     = false
+}
+
 # ==========================================
 # CLOUD STORAGE VARIABLES
 # ==========================================

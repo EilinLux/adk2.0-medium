@@ -1,6 +1,10 @@
 # adk_agent_app_suggeritore/subagents/menu_checker_agent.py
 from google.adk.agents import Agent
 
+from ..guardrails import (
+    sanitize_untrusted_tool_output_callback,
+    validate_tool_args_callback,
+)
 from ..schemas.suggeritore_schemas import MenuCheckerInput
 from ..tools.suggeritore_agent_food_kb_rag_tools import (
     product_specs_rag_tool,
@@ -20,4 +24,6 @@ menu_checker_agent = Agent(
     """,
     input_schema=MenuCheckerInput,
     tools=[stop_food_kb_tool, product_specs_rag_tool],
+    before_tool_callback=validate_tool_args_callback,
+    after_tool_callback=sanitize_untrusted_tool_output_callback,
 )

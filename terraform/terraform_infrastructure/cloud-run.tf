@@ -215,6 +215,10 @@ resource "google_cloud_run_v2_service" "suggeritore_a2a" {
         name  = "VERTEX_RAG_CORPUS_DISPLAY_NAME"
         value = "sosta-product-specs-corpus"
       }
+      env {
+        name  = "ROUTES_API_SECRET_ID"
+        value = google_secret_manager_secret.routes_api_key.secret_id
+      }
 
       ports {
         container_port = 8080

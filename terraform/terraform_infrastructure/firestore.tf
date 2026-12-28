@@ -13,7 +13,8 @@ resource "google_firestore_database" "adk_session_memory" {
 
   # Deletion policy: SOFT_DELETE for production safety
   # Change to SOFT_DELETE in prod (requires running `gcloud firestore delete-database`)
-  deletion_policy = var.environment == "prod" && var.firestore_delete_protection ? "SOFT_DELETE" : "DELETE"
+  deletion_policy                   = var.environment == "prod" && var.firestore_delete_protection ? "SOFT_DELETE" : "DELETE"
+  point_in_time_recovery_enablement = var.firestore_enable_pitr ? "POINT_IN_TIME_RECOVERY_ENABLED" : "POINT_IN_TIME_RECOVERY_DISABLED"
 
   depends_on = [google_project_service.required_apis]
 }
@@ -31,7 +32,8 @@ resource "google_firestore_database" "food_knowledge_base" {
   location_id = local.firestore_config.location
   type        = "FIRESTORE_NATIVE"
 
-  deletion_policy = var.environment == "prod" && var.firestore_delete_protection ? "SOFT_DELETE" : "DELETE"
+  deletion_policy                   = var.environment == "prod" && var.firestore_delete_protection ? "SOFT_DELETE" : "DELETE"
+  point_in_time_recovery_enablement = var.firestore_enable_pitr ? "POINT_IN_TIME_RECOVERY_ENABLED" : "POINT_IN_TIME_RECOVERY_DISABLED"
 
   depends_on = [google_project_service.required_apis]
 }
@@ -49,7 +51,8 @@ resource "google_firestore_database" "application_db" {
   location_id = local.firestore_config.location
   type        = "FIRESTORE_NATIVE"
 
-  deletion_policy = var.environment == "prod" && var.firestore_delete_protection ? "SOFT_DELETE" : "DELETE"
+  deletion_policy                   = var.environment == "prod" && var.firestore_delete_protection ? "SOFT_DELETE" : "DELETE"
+  point_in_time_recovery_enablement = var.firestore_enable_pitr ? "POINT_IN_TIME_RECOVERY_ENABLED" : "POINT_IN_TIME_RECOVERY_DISABLED"
 
   depends_on = [google_project_service.required_apis]
 }

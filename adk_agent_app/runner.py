@@ -11,6 +11,7 @@ from google.genai import types
 
 from .agent import root_agent
 from .config import FIRESTORE_SESSION_DB, PROJECT_ID, logger
+from .guardrails import SostaSecurityGuardrailsPlugin
 from .services import FirestoreSessionService, create_memory_service
 
 APP_NAME = os.getenv("APP_NAME", "sosta_app")
@@ -21,6 +22,7 @@ def create_sosta_runner(
     session_service: Optional[BaseSessionService] = None,
     memory_service: Optional[BaseMemoryService] = None,
     use_vertex_memory_bank: bool = False,
+    enable_guardrails: bool = True,
 ) -> Runner:
     """Builds the production ADK `Runner` for SostaApp.
 
@@ -40,9 +42,12 @@ def create_sosta_runner(
         use_vertex_memory_bank=use_vertex_memory_bank
     )
 
+    plugins = [SostaSecurityGuardrailsPlugin()] if enable_guardrails else []
+
     return Runner(
         app_name=APP_NAME,
         agent=root_agent,
+        plugins=plugins,
         session_service=active_session_service,
         memory_service=active_memory_service,
         artifact_service=None,

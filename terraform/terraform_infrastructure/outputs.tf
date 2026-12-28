@@ -247,3 +247,12 @@ output "redis_port" {
   description = "Port number of the Cloud Memorystore Redis instance (empty if disabled)"
   value       = var.enable_memorystore_redis && length(google_redis_instance.cache) > 0 ? google_redis_instance.cache[0].port : 0
 }
+
+# ==========================================
+# SECRET MANAGER OUTPUTS (07b)
+# ==========================================
+
+output "routes_api_secret_id" {
+  description = "Secret Manager secret ID holding the external routing API key (accessible only by suggeritore_a2a)"
+  value       = google_secret_manager_secret.routes_api_key.secret_id
+}

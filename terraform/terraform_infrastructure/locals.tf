@@ -31,6 +31,8 @@ locals {
     "monitoring.googleapis.com",           # Cloud Monitoring
     "cloudtrace.googleapis.com",           # Cloud Trace
     "redis.googleapis.com",                # Memorystore for Redis
+    "secretmanager.googleapis.com",        # Secret Manager (07b Secure Intermediaries)
+    "dlp.googleapis.com",                  # Sensitive Data Protection / Cloud DLP (07b PII Redaction)
   ]
 
   # Common labels for all resources
