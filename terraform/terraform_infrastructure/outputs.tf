@@ -34,8 +34,18 @@
 # ==========================================
 
 output "service_account_email" {
-  description = "Email of the service account used by Cloud Run"
+  description = "Email of the dedicated SostaApp Runner service account"
   value       = google_service_account.adk_agent.email
+}
+
+output "suggeritore_service_account_email" {
+  description = "Email of the dedicated Suggeritore A2A service account"
+  value       = google_service_account.suggeritore_a2a.email
+}
+
+output "mcp_service_account_email" {
+  description = "Email of the dedicated BigQuery MCP SSE service account"
+  value       = google_service_account.mcp_sse.email
 }
 
 output "service_account_id" {

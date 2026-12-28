@@ -200,9 +200,15 @@ variable "service_account_display_name" {
 }
 
 variable "service_account_extra_roles" {
-  description = "Additional IAM roles to grant to the service account"
+  description = "Additional IAM roles to grant to the runner service account"
   type        = list(string)
   default     = []
+}
+
+variable "enable_project_iam_bindings" {
+  description = "Bind project-level least-privilege IAM roles to the 3 service accounts (set false only in restricted @gcplab.me sandboxes lacking resourcemanager.projects.setIamPolicy)"
+  type        = bool
+  default     = true
 }
 
 # ==========================================
