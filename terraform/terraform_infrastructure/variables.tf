@@ -200,9 +200,15 @@ variable "service_account_display_name" {
 }
 
 variable "service_account_extra_roles" {
-  description = "Additional IAM roles to grant to the service account"
+  description = "Additional IAM roles to grant to the runner service account"
   type        = list(string)
   default     = []
+}
+
+variable "enable_project_iam_bindings" {
+  description = "Bind project-level least-privilege IAM roles to the 3 service accounts (set false only in restricted @gcplab.me sandboxes lacking resourcemanager.projects.setIamPolicy)"
+  type        = bool
+  default     = true
 }
 
 # ==========================================
@@ -273,4 +279,22 @@ variable "lb_backend_timeout_sec" {
   description = "Backend service timeout in seconds (must be generous for SSE generative agent streaming)"
   type        = number
   default     = 300
+}
+
+variable "lb_ssl_domains" {
+  description = "Optional custom domain names to provision Google-managed SSL/HTTPS certificates on port 443"
+  type        = list(string)
+  default     = []
+}
+
+variable "enable_private_vpc_egress" {
+  description = "Provision an isolated VPC, Private Google Access subnet, Cloud NAT, Direct VPC Egress (ALL_TRAFFIC), and INGRESS_TRAFFIC_INTERNAL_ONLY on internal A2A/MCP services"
+  type        = bool
+  default     = false
+}
+
+variable "vpc_subnet_cidr" {
+  description = "IPv4 CIDR block for the regional Cloud Run Direct VPC Egress subnet"
+  type        = string
+  default     = "10.8.0.0/24"
 }

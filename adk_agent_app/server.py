@@ -1,11 +1,13 @@
 # adk_agent_app/server.py
 import json
+import os
 import sys
 import uuid
 from pathlib import Path
 from typing import Any, AsyncIterator, Dict, List, Optional
 
 from fastapi import Body, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from google.adk.events.event import Event, EventActions
 from google.adk.sessions.session import Session
@@ -29,6 +31,17 @@ app = FastAPI(
     ),
     version="6.2.0",
 )
+
+_raw_cors_origins = os.getenv("CORS_ALLOWED_ORIGINS", "")
+_allowed_origins = [o.strip() for o in _raw_cors_origins.split(",") if o.strip()]
+if _allowed_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_allowed_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
 
 # Singleton production Runner instance
 sosta_runner = create_sosta_runner()
@@ -277,15 +290,14 @@ async def health_check() -> Dict[str, str]:
 
 @app.get("/health/live")
 async def liveness_check() -> Dict[str, str]:
-    """Cloud Run liveness probe."""
+    """Cloud Run v2 minimal liveness probe."""
     return {"status": "alive"}
 
 
 @app.get("/health/ready")
 async def readiness_check() -> Dict[str, str]:
-    """Cloud Run startup / readiness probe."""
+    """Cloud Run v2 minimal startup / readiness probe."""
     return {"status": "ready"}
-
 
 
 @app.get("/version")

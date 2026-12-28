@@ -8,6 +8,7 @@ from google.adk.agents.remote_a2a_agent import (
 )
 from google.adk.tools import preload_memory
 
+from ..config import logger
 from ..tools.cameriere_agent_tools import (
     extract_user_profile_tool,
     update_dietary_preferences_tool,
@@ -34,8 +35,10 @@ class CloudRunOIDCAuth(httpx.Auth):
                     GoogleAuthRequest(), self.target_audience
                 )
                 request.headers["Authorization"] = f"Bearer {token}"
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning(
+                    f"CloudRunOIDCAuth could not mint OIDC ID token for '{self.target_audience}': {exc}"
+                )
         yield request
 
 
